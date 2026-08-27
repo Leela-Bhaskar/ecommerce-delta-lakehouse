@@ -1,0 +1,5 @@
+# Local ingestion + profiling only.
+# All pipeline processing runs on Databricks (PySpark + Delta), not here.
+pandas>=2.0
+pyarrow>=14.0
+pytest>=8.0
