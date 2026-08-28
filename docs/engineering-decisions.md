@@ -198,3 +198,37 @@ The lookup covers 71 categories; products contain 73.
 **The general lesson:** a check that merges different causes tells you something is wrong but not
 what to do. Splitting it turned one vague warning into one fixable bug and one documented
 limitation.
+
+---
+
+## ED-007 — Quarantine: no row leaves the pipeline without a reason
+
+**Date:** 2026-08-28 · **Status:** Adopted · **Layer:** Silver
+
+**The gap this closes.** Phase 0 planned a `q_silver_rejects` table. It was never built, and
+Silver shipped for two days *validating and reporting* violations without recording the rows that
+actually left the pipeline. The README and the architecture diagram both described quarantine as
+if it existed. That was wrong and is now corrected — the claim came before the code, which is the
+inverse of how this project is supposed to work.
+
+**Decision:** `silver.q_rejects`, holding `source_table`, `record_key`, `reject_reason`,
+`_quarantined_at`.
+
+**Why it matters:** dropping rows is normal. Dropping them *silently* is not. If a row disappears
+between Bronze and Silver and nothing records why, the row count moves and nobody can explain it —
+the same failure mode as ED-001, where a load reported success while being wrong.
+
+**Two categories, both real here:**
+
+| Reason | Expected | Meaning |
+|---|---|---|
+| `superseded_review_version` | **814** | An older review replaced by a newer one during dedup. Not corrupt — no longer current. |
+| `delivered_before_purchased` | 0 | Impossible timestamp ordering. |
+| `price_null_or_not_positive` | 0 | A line item with no sale value. |
+
+**An empty hard-failure count is a result, not an empty table.** It says the source passes every
+rule Silver enforces, which is worth publishing rather than hiding.
+
+**Cost:** `rank_reviews()` had to be split out of `dedupe_reviews()` so the losing versions could
+be captured instead of discarded inside the function. Slightly more code for a complete audit
+trail of every row removed.

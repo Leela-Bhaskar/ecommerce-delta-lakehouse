@@ -6,6 +6,8 @@ dimensional model serving business analytics.
 
 **Stack:** Python · PySpark 4.1 · Databricks · Delta Lake · Spark SQL · Git
 
+![Medallion architecture: Source to Bronze to Silver to Gold to Analytics, with three controls that stop the pipeline - source reconciliation, grain assertions, and idempotent MERGE](docs/images/architecture.png)
+
 ---
 
 ## The short version
@@ -65,7 +67,7 @@ built anyway.
 | Layer | Rows | What happens |
 |---|---|---|
 | **Bronze** | 1,550,922 | Raw fidelity. Every column `STRING`, so no type guess destroys evidence at the door. Metadata: `_ingest_ts`, `_source_file`, `_batch_id`, `_row_hash`. **Reconciled against an independent CSV parse — mismatch stops the pipeline.** |
-| **Silver** | — | Typing, deduplication, business rules, validation, quarantine. Delivery metrics computed **once** so every downstream query shares one definition of "late". |
+| **Silver** | — | Typing, deduplication, business rules, validation, integrity checks. Delivery metrics computed **once** so every downstream query shares one definition of "late". |
 | **Gold** | — | Dimensional model. `fact_orders` (99,441) · `fact_order_items` (112,650) · `fact_payments` (103,886) · `dim_customer` (96,096) · `dim_product` · `dim_seller` · `dim_geo` · `dim_date`. |
 
 ### Grain assertions
@@ -121,13 +123,17 @@ Full detail with limitations: **[docs/findings.md](docs/findings.md)**
 
 **Late delivery destroys review scores.** The strongest result:
 
+![Bar chart: share of orders rated 1 or 2 stars by delivery outcome. Very early 8.9%, early 9.9%, on time 12.2%, late 1-7 days 49.3%, late 8+ days 79.4%](docs/images/delivery-vs-reviews.png)
+
 | Delivery | Orders | Avg review | % 1–2 star |
 |---|---|---|---|
 | On time | 1,292 | 4.04 | 12.2% |
 | **Late 1–7 days** | 3,672 | **2.72** | **49.3%** |
 | Late 8+ days | 2,863 | 1.69 | 79.4% |
 
-Slipping to *even one week* late **quadruples** the 1–2 star rate.
+Slipping to *even one week* late **quadruples** the 1–2 star rate. Note also that 89% of orders
+arrive **early** — Olist pads its delivery estimates heavily, which makes the misses more damaging
+because they break an expectation the platform set generously.
 
 **The worst sellers are inconsistent, not slow.** Every top-10 seller by late-rate has a
 *negative* average delay — they deliver early on average while being late a quarter of the time.
@@ -156,9 +162,10 @@ src/analytics/     run_analytics.py           8 business questions
                    run_analytics_fixed.py     two of them, corrected
 src/incremental/   incremental_pipeline.py    MERGE, idempotency, late arrival
 sql/               analytics.sql              generated from the Python source
-docs/              engineering-decisions.md   ED-001 … ED-006, with costs
+docs/              engineering-decisions.md   ED-001 … ED-007, with costs
                    findings.md                results + limitations
                    phase0-decisions.md        domain/dataset selection, verified
+                   images/                    architecture + findings charts
 ```
 
 ## Running it

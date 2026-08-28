@@ -225,6 +225,11 @@ Corrupt records are captured via `rescuedDataColumn` rather than discarded.
 
 Plus quarantine: `q_silver_rejects` with a `reject_reason`.
 
+> **NOT BUILT.** This was planned in Phase 0 and never implemented. Silver *validates and
+> reports* violations (including referential integrity), but does not write rejected rows to
+> a quarantine table. Recorded here rather than quietly deleted, because a plan that was
+> dropped is itself a decision.
+
 ### Gold — dimensional
 **Facts:** `fact_orders` (grain: one order), `fact_order_items` (grain: order × item —
 the analytical workhorse), `fact_payments` (grain: payment record)
